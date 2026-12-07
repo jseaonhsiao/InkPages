@@ -44,6 +44,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 export const workshopApi = {
   bootstrap: () => request<WorkshopBootstrapData>('/api/bootstrap'),
 
+
   register: async (body: {
     email: string;
     password: string;
@@ -54,28 +55,27 @@ export const workshopApi = {
     primaryGenres?: Genre[];
     city?: string;
   }) => {
-   
-const setupToken = window.prompt(
-  '请输入管理员初始化密钥'
-);
+    const setupToken = window.prompt(
+      '请输入管理员初始化密钥（ADMIN_SETUP_TOKEN）'
+    );
 
-if (!setupToken) {
-  throw new Error('已取消注册。');
-}
-
-const res = await request<{
-  token: string;
-  data: WorkshopBootstrapData;
-}>(
-  '/api/auth/register',
-  {
-    method: 'POST',
-    body: JSON.stringify(body),
-    headers: {
-      'X-Admin-Setup-Token': setupToken.trim()
+    if (!setupToken || !setupToken.trim()) {
+      throw new Error('请输入管理员初始化密钥。');
     }
-  }
-);
+
+    const res = await request<{
+      token: string;
+      data: WorkshopBootstrapData;
+    }>(
+      '/api/auth/register',
+      {
+        method: 'POST',
+        body: JSON.stringify(body),
+        headers: {
+          'X-Admin-Setup-Token': setupToken.trim()
+        }
+      }
+    );
 
     setMemoryToken(res.token);
     return res.data;
