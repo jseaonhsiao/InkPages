@@ -637,6 +637,21 @@ async function buildBootstrapPayload(
   viewerId: string | null,
   aiAvailable: boolean
 ): Promise<WorkshopBootstrapData> {
+  
+  // Do not expose workshop content to anonymous visitors.
+  if (!viewerId) {
+    return {
+      currentMember: null,
+      members: [],
+      rounds: [],
+      works: [],
+      highlights: [],
+      reviews: [],
+      recommendations: [],
+      allTags: [...DEFAULT_QUALITY_TAGS],
+      aiAvailable: false
+    };
+  }
   const [
     memberRows,
     roundRows,
