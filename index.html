@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      (function () {
+        try {
+          var ownDesc = Object.getOwnPropertyDescriptor(window, 'fetch');
+          var proto = Object.getPrototypeOf(window);
+          var protoDesc = proto ? Object.getOwnPropertyDescriptor(proto, 'fetch') : null;
+          var isGetterOnlyOwn = ownDesc && ownDesc.configurable && ownDesc.get && !ownDesc.set;
+          var isGetterOnlyProto = !ownDesc && protoDesc && protoDesc.get && !protoDesc.set;
+
+          if (isGetterOnlyOwn || isGetterOnlyProto) {
+            var activeFetch = window.fetch;
+            Object.defineProperty(window, 'fetch', {
+              configurable: true,
+              enumerable: true,
+              get: function () {
+                return activeFetch;
+              },
+              set: function (nextFetch) {
+                if (typeof nextFetch === 'function') {
+                  activeFetch = nextFetch;
+                }
+              },
+            });
+          }
+        } catch (_) {
+          // window.fetch is non-configurable in this host frame
+        }
+
+        // Prevent third-party browser extensions (e.g. chrome-extension://.../frame_ant.js)
+        // that try to overwrite a non-configurable window.fetch from triggering app error overlays.
+        window.addEventListener(
+          'error',
+          function (event) {
+            var src = (event && event.filename) || '';
+            var msg = (event && event.message) || '';
+            if (
+              src.indexOf('chrome-extension://') === 0 &&
+              msg.indexOf('Cannot set property fetch') !== -1
+            ) {
+              event.preventDefault();
+              event.stopImmediatePropagation();
+            }
+          },
+          true
+        );
+      })();
+    </script>
+    <title>纸间 · 写作互助小组</title>
+    <meta name="description" content="面向多体裁创作者的匿名互评写作小组应用，提供极简划线批注阅读体验与反馈统计看板。" />
+    <meta property="og:title" content="纸间 · 写作互助小组" />
+    <meta property="og:description" content="面向多体裁创作者的匿名互评写作小组应用，提供极简划线批注阅读体验与反馈统计看板。" />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;600&family=Noto+Serif+SC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body class="bg-[#FAF9F7] text-[#1C1B19] antialiased selection:bg-[#1E4D3B]/15 selection:text-[#1C1B19]">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+

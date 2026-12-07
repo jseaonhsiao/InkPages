@@ -1,0 +1,6 @@
+{
+  "name": "纸间 · 写作互助小组",
+  "description": "面向多体裁创作者的匿名互评写作小组应用，提供微信读书与小鸟文学风格的极简划线批注阅读体验，以及支持按标签筛选高质量作品的反馈统计看板。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

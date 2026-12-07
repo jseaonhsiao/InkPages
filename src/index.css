@@ -1,0 +1,91 @@
+@import "tailwindcss";
+
+@theme {
+  --font-serif: "Noto Serif SC", "Fraunces", "Songti SC", "STSong", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    background-color: #F9F7F2;
+    color: #181715;
+    font-feature-settings: "kern" 1, "liga" 1;
+  }
+
+  h1, h2, h3, .editorial-title {
+    text-wrap: balance;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Literary journal double-hairline divider (The Paris Review / Harvest print feel) */
+.editorial-rule-double {
+  border-bottom: 3px double #D9D3C7;
+}
+
+/* Custom literary highlight styles (WeRead / Xiaoniao inspired: delicate underline + soft ink wash) */
+.hl-amber {
+  background-color: rgba(212, 160, 62, 0.12);
+  border-bottom: 1.5px solid rgba(176, 122, 28, 0.5);
+  transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.hl-amber:hover,
+.hl-amber[data-active="true"] {
+  background-color: rgba(212, 160, 62, 0.24);
+}
+
+.hl-sage {
+  background-color: rgba(30, 77, 59, 0.10);
+  border-bottom: 1.5px solid rgba(30, 77, 59, 0.48);
+  transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.hl-sage:hover,
+.hl-sage[data-active="true"] {
+  background-color: rgba(30, 77, 59, 0.20);
+}
+
+.hl-rose {
+  background-color: rgba(154, 56, 70, 0.09);
+  border-bottom: 1.5px dashed rgba(154, 56, 70, 0.5);
+  transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.hl-rose:hover,
+.hl-rose[data-active="true"] {
+  background-color: rgba(154, 56, 70, 0.19);
+}
+
+/* Dark reading mode highlights */
+.reader-night .hl-amber {
+  background-color: rgba(234, 179, 8, 0.16);
+  border-bottom-color: rgba(250, 204, 21, 0.58);
+}
+.reader-night .hl-sage {
+  background-color: rgba(52, 211, 153, 0.14);
+  border-bottom-color: rgba(110, 231, 183, 0.52);
+}
+.reader-night .hl-rose {
+  background-color: rgba(244, 63, 94, 0.16);
+  border-bottom-color: rgba(251, 113, 133, 0.58);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

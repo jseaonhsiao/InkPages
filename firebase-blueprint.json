@@ -1,0 +1,698 @@
+{
+  "entities": {
+    "Member": {
+      "title": "Member",
+      "description": "Public author profile card in the writing workshop (strictly PII-free; no email, phone, or address).",
+      "type": "object",
+      "properties": {
+        "visibility": {
+          "type": "string",
+          "enum": ["public"],
+          "description": "Public workshop visibility scope."
+        },
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "penName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24,
+          "description": "Author pen name displayed in the group."
+        },
+        "avatarPreset": {
+          "type": "string",
+          "enum": ["ink-green", "charcoal", "amber", "slate", "rose", "indigo"],
+          "description": "Ink-seal avatar color preset."
+        },
+        "avatarUrl": {
+          "type": "string",
+          "maxLength": 120000,
+          "description": "Optional compressed data URL or photo URL for custom avatar."
+        },
+        "role": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24,
+          "description": "Author display role (non-privileged label)."
+        },
+        "city": {
+          "type": "string",
+          "maxLength": 32,
+          "description": "Optional city name."
+        },
+        "motto": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Optional writing motto."
+        },
+        "bio": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Optional short literary bio."
+        },
+        "primaryGenre": {
+          "type": "string",
+          "enum": ["短篇小说", "散文随笔", "现代诗", "非虚构", "剧本片段"],
+          "description": "Primary writing genre."
+        },
+        "primaryGenres": {
+          "type": "array",
+          "description": "Multi-select primary writing genres (1 to 5 items)."
+        },
+        "joinedDate": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "maxLength": 10,
+          "description": "ISO date string YYYY-MM-DD."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of profile creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last profile update."
+        }
+      },
+      "required": [
+        "visibility",
+        "uid",
+        "penName",
+        "avatarPreset",
+        "avatarUrl",
+        "role",
+        "city",
+        "motto",
+        "bio",
+        "primaryGenre",
+        "primaryGenres",
+        "joinedDate",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Server-provisioned workshop administrator lookup document.",
+      "type": "object",
+      "properties": {
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when admin privilege was granted."
+        }
+      },
+      "required": ["grantedAt"]
+    },
+    "CritiqueRound": {
+      "title": "CritiqueRound",
+      "description": "A writing workshop issue / blind peer-review round.",
+      "type": "object",
+      "properties": {
+        "visibility": {
+          "type": "string",
+          "enum": ["public"],
+          "description": "Public workshop visibility scope."
+        },
+        "issueNumber": {
+          "type": "number",
+          "description": "Sequential issue number (1 to 9999)."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Issue title."
+        },
+        "themePrompt": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Optional note or theme prompt for the issue."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["blind", "revealed"],
+          "description": "Double-blind anonymity status; revealed is terminal for non-admins."
+        },
+        "startDate": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "maxLength": 10,
+          "description": "Issue start date."
+        },
+        "deadline": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "maxLength": 10,
+          "description": "Peer review deadline."
+        },
+        "revealedAt": {
+          "type": "string",
+          "maxLength": 10,
+          "description": "Optional reveal date YYYY-MM-DD or empty string."
+        },
+        "requiredReviewsPerWork": {
+          "type": "number",
+          "description": "Target review count per manuscript (1 to 10)."
+        },
+        "heroImage": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional cover illustration path."
+        },
+        "creatorId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the member who opened this round."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of round creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "visibility",
+        "issueNumber",
+        "title",
+        "themePrompt",
+        "status",
+        "startDate",
+        "deadline",
+        "revealedAt",
+        "requiredReviewsPerWork",
+        "heroImage",
+        "creatorId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LiteraryWork": {
+      "title": "LiteraryWork",
+      "description": "A literary manuscript submitted to a critique round.",
+      "type": "object",
+      "properties": {
+        "visibility": {
+          "type": "string",
+          "enum": ["public"],
+          "description": "Public workshop visibility scope."
+        },
+        "roundId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent critique round ID."
+        },
+        "anonymousCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 12,
+          "description": "Heavenly-stem blind review code."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Manuscript title."
+        },
+        "subtitle": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Optional subtitle."
+        },
+        "genre": {
+          "type": "string",
+          "enum": ["短篇小说", "散文随笔", "现代诗", "非虚构", "剧本片段"],
+          "description": "Literary genre."
+        },
+        "authorId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Author UID matching request.auth.uid on create."
+        },
+        "submittedAt": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "maxLength": 10,
+          "description": "Submission date YYYY-MM-DD."
+        },
+        "updatedAtText": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "Optional human-readable revision timestamp."
+        },
+        "coverImage": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional editorial cover photo URL."
+        },
+        "coverCaption": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Optional cover caption."
+        },
+        "coverDesign": {
+          "type": "object",
+          "description": "Editorial cover plate palette and motif metadata."
+        },
+        "authorNote": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional note from the author."
+        },
+        "sourceFile": {
+          "type": "object",
+          "description": "Optional uploaded Word/PDF file metadata (no binary payload)."
+        },
+        "paragraphs": {
+          "type": "array",
+          "description": "Ordered paragraphs of the manuscript (1 to 200 items)."
+        },
+        "tags": {
+          "type": "array",
+          "description": "Craft quality tags (0 to 8 items)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of submission."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last revision."
+        }
+      },
+      "required": [
+        "visibility",
+        "roundId",
+        "anonymousCode",
+        "title",
+        "subtitle",
+        "genre",
+        "authorId",
+        "submittedAt",
+        "updatedAtText",
+        "coverImage",
+        "coverCaption",
+        "coverDesign",
+        "authorNote",
+        "paragraphs",
+        "tags",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Highlight": {
+      "title": "Highlight",
+      "description": "Inline passage highlight and optional margin annotation on a work.",
+      "type": "object",
+      "properties": {
+        "visibility": {
+          "type": "string",
+          "enum": ["public"],
+          "description": "Public workshop visibility scope."
+        },
+        "workId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent literary work ID."
+        },
+        "paragraphIndex": {
+          "type": "number",
+          "description": "Zero-based paragraph index (0 to 200)."
+        },
+        "startOffset": {
+          "type": "number",
+          "description": "Character start offset."
+        },
+        "endOffset": {
+          "type": "number",
+          "description": "Character end offset."
+        },
+        "selectedText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600,
+          "description": "Highlighted excerpt text."
+        },
+        "color": {
+          "type": "string",
+          "enum": ["amber", "sage", "rose"],
+          "description": "Highlight ink tint."
+        },
+        "noteType": {
+          "type": "string",
+          "enum": ["", "appreciation", "suggestion", "question"],
+          "description": "Optional annotation intent."
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Optional margin annotation."
+        },
+        "authorId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Annotator UID."
+        },
+        "createdAtText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20,
+          "description": "Formatted timestamp string."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        }
+      },
+      "required": [
+        "visibility",
+        "workId",
+        "paragraphIndex",
+        "startOffset",
+        "endOffset",
+        "selectedText",
+        "color",
+        "noteType",
+        "note",
+        "authorId",
+        "createdAtText",
+        "createdAt"
+      ]
+    },
+    "PeerReview": {
+      "title": "PeerReview",
+      "description": "Paris Review style literary critique and optional craft interview question.",
+      "type": "object",
+      "properties": {
+        "visibility": {
+          "type": "string",
+          "enum": ["public"],
+          "description": "Public workshop visibility scope."
+        },
+        "workId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent literary work ID."
+        },
+        "reviewerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Reviewer UID."
+        },
+        "createdAtText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20,
+          "description": "Formatted timestamp string."
+        },
+        "overallComment": {
+          "type": "string",
+          "maxLength": 4000,
+          "description": "Freeform literary critique body."
+        },
+        "interviewQuestion": {
+          "type": "string",
+          "maxLength": 600,
+          "description": "Optional Paris Review style question to the author."
+        },
+        "dimensions": {
+          "type": "object",
+          "description": "Optional five-dimension literary criticism notes."
+        },
+        "scores": {
+          "type": "object",
+          "description": "Optional 4-axis craft scores (or null when omitted)."
+        },
+        "endorsedTags": {
+          "type": "array",
+          "description": "Endorsed craft quality tags (0 to 8 items)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        }
+      },
+      "required": [
+        "visibility",
+        "workId",
+        "reviewerId",
+        "createdAtText",
+        "overallComment",
+        "interviewQuestion",
+        "dimensions",
+        "scores",
+        "endorsedTags",
+        "createdAt"
+      ]
+    },
+    "DialogueReply": {
+      "title": "DialogueReply",
+      "description": "A reply attached to either a margin highlight or a peer review.",
+      "type": "object",
+      "properties": {
+        "visibility": {
+          "type": "string",
+          "enum": ["public"],
+          "description": "Public workshop visibility scope."
+        },
+        "parentType": {
+          "type": "string",
+          "enum": ["highlight", "review"],
+          "description": "Parent entity type."
+        },
+        "parentId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent highlight or review ID."
+        },
+        "workId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Associated literary work ID."
+        },
+        "authorId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Reply author UID."
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 800,
+          "description": "Reply text content."
+        },
+        "createdAtText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20,
+          "description": "Formatted timestamp string."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        }
+      },
+      "required": [
+        "visibility",
+        "parentType",
+        "parentId",
+        "workId",
+        "authorId",
+        "content",
+        "createdAtText",
+        "createdAt"
+      ]
+    },
+    "WorkRecommendation": {
+      "title": "WorkRecommendation",
+      "description": "Curated book, film, music, or art recommendation shared with the group or a specific work's author.",
+      "type": "object",
+      "properties": {
+        "visibility": {
+          "type": "string",
+          "enum": ["public"],
+          "description": "Public workshop visibility scope."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["书籍", "电影", "音乐", "其他"],
+          "description": "Media category."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Recommended work title."
+        },
+        "creator": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Author, director, or musician."
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1200,
+          "description": "Recommendation note."
+        },
+        "workId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Optional target workshop manuscript ID or empty string."
+        },
+        "recommenderId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Recommender UID."
+        },
+        "createdAtText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20,
+          "description": "Formatted timestamp string."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        }
+      },
+      "required": [
+        "visibility",
+        "category",
+        "title",
+        "creator",
+        "reason",
+        "workId",
+        "recommenderId",
+        "createdAtText",
+        "createdAt"
+      ]
+    },
+    "LikeInteraction": {
+      "title": "LikeInteraction",
+      "description": "Scalable heart/appreciation interaction on a work, paragraph, highlight, or recommendation.",
+      "type": "object",
+      "properties": {
+        "visibility": {
+          "type": "string",
+          "enum": ["public"],
+          "description": "Public workshop visibility scope."
+        },
+        "targetType": {
+          "type": "string",
+          "enum": ["work", "paragraph", "highlight", "recommendation"],
+          "description": "Type of appreciated target."
+        },
+        "targetId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Target document ID."
+        },
+        "paragraphIndex": {
+          "type": "number",
+          "description": "Paragraph index (0..200) for paragraph likes, or -1 otherwise."
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the user who liked the target."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        }
+      },
+      "required": [
+        "visibility",
+        "targetType",
+        "targetId",
+        "paragraphIndex",
+        "userId",
+        "createdAt"
+      ]
+    },
+    "ConnectionCheck": {
+      "title": "ConnectionCheck",
+      "description": "Read-only startup connection probe document.",
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean",
+          "description": "Probe marker."
+        }
+      }
+    }
+  },
+  "firestore": {
+    "/members/{memberId}": {
+      "schema": { "$ref": "#/entities/Member" },
+      "description": "Public PII-free author profiles."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Read-only admin registry."
+    },
+    "/rounds/{roundId}": {
+      "schema": { "$ref": "#/entities/CritiqueRound" },
+      "description": "Workshop critique rounds and blind/revealed status."
+    },
+    "/works/{workId}": {
+      "schema": { "$ref": "#/entities/LiteraryWork" },
+      "description": "Submitted literary manuscripts."
+    },
+    "/highlights/{highlightId}": {
+      "schema": { "$ref": "#/entities/Highlight" },
+      "description": "Inline passage highlights and margin annotations."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/PeerReview" },
+      "description": "Paris Review style critiques and author interview questions."
+    },
+    "/replies/{replyId}": {
+      "schema": { "$ref": "#/entities/DialogueReply" },
+      "description": "Replies on highlights and peer reviews."
+    },
+    "/recommendations/{recId}": {
+      "schema": { "$ref": "#/entities/WorkRecommendation" },
+      "description": "Book, film, music, and art recommendations."
+    },
+    "/likes/{likeId}": {
+      "schema": { "$ref": "#/entities/LikeInteraction" },
+      "description": "Scalable heart interactions across works, paragraphs, highlights, and recommendations."
+    },
+    "/test/connection": {
+      "schema": { "$ref": "#/entities/ConnectionCheck" },
+      "description": "Startup Firestore connectivity probe."
+    }
+  }
+}

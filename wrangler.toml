@@ -1,0 +1,11 @@
+name = "ink-pages"
+compatibility_date = "2025-05-01"
+pages_build_output_dir = "dist"
+
+# Bind your D1 database named "DB" in Cloudflare Dashboard:
+# Pages project -> Settings -> Bindings -> Add -> D1 database -> Variable name: DB
+# Or uncomment below after running `wrangler d1 create ink-pages-db`:
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "ink-pages-db"
+# database_id = "<your-d1-database-id>"

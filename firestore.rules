@@ -1,0 +1,579 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =========================================================================
+    // Global Safety Net (Default Deny Catch-All)
+    // =========================================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Global Hardened Primitives
+    // =========================================================================
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Supports Google Sign-In and Email/Password members (rejects anonymous auth)
+    function isAuthenticatedMember() {
+      return isSignedIn() &&
+        request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
+    // Admin actions strictly require a verified email token
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'akinashaw@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isDateString(val) {
+      return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isSafeImageRef(val) {
+      return val is string && (
+        val.size() == 0 ||
+        (val.size() <= 500 && val.matches('^(https://|/).+'))
+      );
+    }
+
+    function isSafeAvatarUrl(val) {
+      return val is string && (
+        val.size() == 0 ||
+        (val.size() <= 500 && val.matches('^https://.+')) ||
+        (val.size() <= 120000 && val.matches('^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$'))
+      );
+    }
+
+    function isValidGenre(g) {
+      return g in ['短篇小说', '散文随笔', '现代诗', '非虚构', '剧本片段'];
+    }
+
+    function isValidAvatarPreset(p) {
+      return p in ['ink-green', 'charcoal', 'amber', 'slate', 'rose', 'indigo'];
+    }
+
+    function isValidTagList(listVal) {
+      return listVal is list &&
+        listVal.size() <= 8 &&
+        (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() >= 1 && listVal[0].size() <= 12));
+    }
+
+    function isValidGenreList(listVal) {
+      return listVal is list &&
+        listVal.size() >= 1 &&
+        listVal.size() <= 5 &&
+        listVal.hasOnly(['短篇小说', '散文随笔', '现代诗', '非虚构', '剧本片段']);
+    }
+
+    function isValidCoverDesign(cd) {
+      return cd is map &&
+        cd.keys().hasAll(['mode', 'paletteBg', 'paletteAccent', 'paletteInk', 'motif']) &&
+        cd.keys().hasOnly(['mode', 'paletteBg', 'paletteAccent', 'paletteInk', 'motif', 'epigraph']) &&
+        cd.mode in ['ai-plate', 'title-only'] &&
+        cd.paletteBg is string && cd.paletteBg.size() >= 4 && cd.paletteBg.size() <= 20 &&
+        cd.paletteAccent is string && cd.paletteAccent.size() >= 4 && cd.paletteAccent.size() <= 20 &&
+        cd.paletteInk is string && cd.paletteInk.size() >= 4 && cd.paletteInk.size() <= 20 &&
+        cd.motif in ['rain', 'waves', 'hills', 'lines', 'moon', 'arch', 'leaf', 'none'] &&
+        (!('epigraph' in cd) || (cd.epigraph is string && cd.epigraph.size() <= 80));
+    }
+
+    function isValidSourceFile(sf) {
+      return sf == null || (
+        sf is map &&
+        sf.keys().hasAll(['name', 'format', 'sizeBytes']) &&
+        sf.keys().hasOnly(['name', 'format', 'sizeBytes', 'pageCount']) &&
+        sf.name is string && sf.name.size() >= 1 && sf.name.size() <= 120 &&
+        sf.format in ['word', 'pdf', 'text'] &&
+        sf.sizeBytes is number && sf.sizeBytes >= 0 && sf.sizeBytes <= 50000000 &&
+        (!('pageCount' in sf) || (sf.pageCount is number && sf.pageCount >= 0 && sf.pageCount <= 2000))
+      );
+    }
+
+    function isValidDimensions(dims) {
+      return dims is map &&
+        dims.keys().hasOnly(['language', 'structure', 'emotion', 'thought', 'suggestions']) &&
+        (!('language' in dims) || (dims.language is string && dims.language.size() <= 1000)) &&
+        (!('structure' in dims) || (dims.structure is string && dims.structure.size() <= 1000)) &&
+        (!('emotion' in dims) || (dims.emotion is string && dims.emotion.size() <= 1000)) &&
+        (!('thought' in dims) || (dims.thought is string && dims.thought.size() <= 1000)) &&
+        (!('suggestions' in dims) || (dims.suggestions is string && dims.suggestions.size() <= 1000));
+    }
+
+    function isValidScores(sc) {
+      return sc == null || (
+        sc is map &&
+        sc.keys().hasAll(['language', 'structure', 'emotion', 'depth']) &&
+        sc.keys().hasOnly(['language', 'structure', 'emotion', 'depth']) &&
+        sc.language is number && sc.language >= 1 && sc.language <= 5 &&
+        sc.structure is number && sc.structure >= 1 && sc.structure <= 5 &&
+        sc.emotion is number && sc.emotion >= 1 && sc.emotion <= 5 &&
+        sc.depth is number && sc.depth >= 1 && sc.depth <= 5
+      );
+    }
+
+    // =========================================================================
+    // Entity Validation Blueprints
+    // =========================================================================
+    function isValidMember(data) {
+      return data.keys().hasAll([
+          'visibility', 'uid', 'penName', 'avatarPreset', 'avatarUrl',
+          'role', 'city', 'motto', 'bio', 'primaryGenre', 'primaryGenres',
+          'joinedDate', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'visibility', 'uid', 'penName', 'avatarPreset', 'avatarUrl',
+          'role', 'city', 'motto', 'bio', 'primaryGenre', 'primaryGenres',
+          'joinedDate', 'createdAt', 'updatedAt'
+        ]) &&
+        data.visibility == 'public' &&
+        isValidId(data.uid) &&
+        data.penName is string && data.penName.size() >= 1 && data.penName.size() <= 24 &&
+        isValidAvatarPreset(data.avatarPreset) &&
+        isSafeAvatarUrl(data.avatarUrl) &&
+        data.role is string && data.role.size() >= 1 && data.role.size() <= 24 &&
+        data.city is string && data.city.size() <= 32 &&
+        data.motto is string && data.motto.size() <= 120 &&
+        data.bio is string && data.bio.size() <= 300 &&
+        isValidGenre(data.primaryGenre) &&
+        isValidGenreList(data.primaryGenres) &&
+        isDateString(data.joinedDate) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRound(data) {
+      return data.keys().hasAll([
+          'visibility', 'issueNumber', 'title', 'themePrompt', 'status',
+          'startDate', 'deadline', 'revealedAt', 'requiredReviewsPerWork',
+          'heroImage', 'creatorId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'visibility', 'issueNumber', 'title', 'themePrompt', 'status',
+          'startDate', 'deadline', 'revealedAt', 'requiredReviewsPerWork',
+          'heroImage', 'creatorId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.visibility == 'public' &&
+        data.issueNumber is int && data.issueNumber >= 1 && data.issueNumber <= 9999 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 60 &&
+        data.themePrompt is string && data.themePrompt.size() <= 300 &&
+        data.status in ['blind', 'revealed'] &&
+        isDateString(data.startDate) &&
+        isDateString(data.deadline) &&
+        data.revealedAt is string && (data.revealedAt.size() == 0 || isDateString(data.revealedAt)) &&
+        data.requiredReviewsPerWork is int && data.requiredReviewsPerWork >= 1 && data.requiredReviewsPerWork <= 10 &&
+        isSafeImageRef(data.heroImage) &&
+        isValidId(data.creatorId) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidWork(data) {
+      return data.keys().hasAll([
+          'visibility', 'roundId', 'anonymousCode', 'title', 'subtitle',
+          'genre', 'authorId', 'submittedAt', 'updatedAtText', 'coverImage',
+          'coverCaption', 'coverDesign', 'authorNote', 'paragraphs', 'tags',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'visibility', 'roundId', 'anonymousCode', 'title', 'subtitle',
+          'genre', 'authorId', 'submittedAt', 'updatedAtText', 'coverImage',
+          'coverCaption', 'coverDesign', 'authorNote', 'sourceFile',
+          'paragraphs', 'tags', 'createdAt', 'updatedAt'
+        ]) &&
+        data.visibility == 'public' &&
+        isValidId(data.roundId) &&
+        data.anonymousCode is string && data.anonymousCode.size() >= 1 && data.anonymousCode.size() <= 12 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+        data.subtitle is string && data.subtitle.size() <= 120 &&
+        isValidGenre(data.genre) &&
+        isValidId(data.authorId) &&
+        isDateString(data.submittedAt) &&
+        data.updatedAtText is string && data.updatedAtText.size() <= 20 &&
+        isSafeImageRef(data.coverImage) &&
+        data.coverCaption is string && data.coverCaption.size() <= 120 &&
+        isValidCoverDesign(data.coverDesign) &&
+        data.authorNote is string && data.authorNote.size() <= 500 &&
+        (!('sourceFile' in data) || isValidSourceFile(data.sourceFile)) &&
+        data.paragraphs is list && data.paragraphs.size() >= 1 && data.paragraphs.size() <= 200 &&
+        data.paragraphs[0] is string && data.paragraphs[0].size() >= 1 && data.paragraphs[0].size() <= 8000 &&
+        isValidTagList(data.tags) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidHighlight(data) {
+      return data.keys().hasAll([
+          'visibility', 'workId', 'paragraphIndex', 'startOffset', 'endOffset',
+          'selectedText', 'color', 'noteType', 'note', 'authorId',
+          'createdAtText', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'visibility', 'workId', 'paragraphIndex', 'startOffset', 'endOffset',
+          'selectedText', 'color', 'noteType', 'note', 'authorId',
+          'createdAtText', 'createdAt'
+        ]) &&
+        data.visibility == 'public' &&
+        isValidId(data.workId) &&
+        data.paragraphIndex is int && data.paragraphIndex >= 0 && data.paragraphIndex <= 200 &&
+        data.startOffset is int && data.startOffset >= 0 && data.startOffset <= 20000 &&
+        data.endOffset is int && data.endOffset > data.startOffset && data.endOffset <= 20600 &&
+        data.selectedText is string && data.selectedText.size() >= 1 && data.selectedText.size() <= 600 &&
+        data.color in ['amber', 'sage', 'rose'] &&
+        data.noteType in ['', 'appreciation', 'suggestion', 'question'] &&
+        data.note is string && data.note.size() <= 1000 &&
+        isValidId(data.authorId) &&
+        data.createdAtText is string && data.createdAtText.size() >= 1 && data.createdAtText.size() <= 20 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidReview(data) {
+      return data.keys().hasAll([
+          'visibility', 'workId', 'reviewerId', 'createdAtText', 'overallComment',
+          'interviewQuestion', 'dimensions', 'scores', 'endorsedTags', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'visibility', 'workId', 'reviewerId', 'createdAtText', 'overallComment',
+          'interviewQuestion', 'dimensions', 'scores', 'endorsedTags', 'createdAt'
+        ]) &&
+        data.visibility == 'public' &&
+        isValidId(data.workId) &&
+        isValidId(data.reviewerId) &&
+        data.createdAtText is string && data.createdAtText.size() >= 1 && data.createdAtText.size() <= 20 &&
+        data.overallComment is string && data.overallComment.size() <= 4000 &&
+        data.interviewQuestion is string && data.interviewQuestion.size() <= 600 &&
+        isValidDimensions(data.dimensions) &&
+        (data.overallComment.size() > 0 || data.interviewQuestion.size() > 0 || data.dimensions.keys().size() > 0) &&
+        isValidScores(data.scores) &&
+        isValidTagList(data.endorsedTags) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidReply(data) {
+      return data.keys().hasAll([
+          'visibility', 'parentType', 'parentId', 'workId', 'authorId',
+          'content', 'createdAtText', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'visibility', 'parentType', 'parentId', 'workId', 'authorId',
+          'content', 'createdAtText', 'createdAt'
+        ]) &&
+        data.visibility == 'public' &&
+        data.parentType in ['highlight', 'review'] &&
+        isValidId(data.parentId) &&
+        isValidId(data.workId) &&
+        isValidId(data.authorId) &&
+        data.content is string && data.content.size() >= 1 && data.content.size() <= 800 &&
+        data.createdAtText is string && data.createdAtText.size() >= 1 && data.createdAtText.size() <= 20 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidRecommendation(data) {
+      return data.keys().hasAll([
+          'visibility', 'category', 'title', 'creator', 'reason',
+          'workId', 'recommenderId', 'createdAtText', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'visibility', 'category', 'title', 'creator', 'reason',
+          'workId', 'recommenderId', 'createdAtText', 'createdAt'
+        ]) &&
+        data.visibility == 'public' &&
+        data.category in ['书籍', '电影', '音乐', '其他'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+        data.creator is string && data.creator.size() <= 60 &&
+        data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 1200 &&
+        data.workId is string && (data.workId.size() == 0 || isValidId(data.workId)) &&
+        isValidId(data.recommenderId) &&
+        data.createdAtText is string && data.createdAtText.size() >= 1 && data.createdAtText.size() <= 20 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidLike(likeId, data) {
+      return data.keys().hasAll([
+          'visibility', 'targetType', 'targetId', 'paragraphIndex', 'userId', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'visibility', 'targetType', 'targetId', 'paragraphIndex', 'userId', 'createdAt'
+        ]) &&
+        data.visibility == 'public' &&
+        data.targetType in ['work', 'paragraph', 'highlight', 'recommendation'] &&
+        isValidId(data.targetId) &&
+        data.paragraphIndex is int && data.paragraphIndex >= -1 && data.paragraphIndex <= 200 &&
+        isValidId(data.userId) &&
+        data.createdAt is timestamp && (
+          (data.targetType == 'paragraph' && data.paragraphIndex >= 0 && likeId == 'paragraph_' + data.targetId + '_' + string(data.paragraphIndex) + '_' + data.userId) ||
+          (data.targetType != 'paragraph' && data.paragraphIndex == -1 && likeId == data.targetType + '_' + data.targetId + '_' + data.userId)
+        );
+    }
+
+    // =========================================================================
+    // Startup Connection Probe
+    // =========================================================================
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // =========================================================================
+    // Admin Registry (Read-Only Self-Check)
+    // =========================================================================
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && request.auth.uid == adminId;
+      allow list, write: if false;
+    }
+
+    // =========================================================================
+    // Public Author Profiles (Strictly PII-Free)
+    // =========================================================================
+    match /members/{memberId} {
+      allow get: if isValidId(memberId) && (resource == null || existing().visibility == 'public');
+      allow list: if existing().visibility == 'public';
+
+      allow create: if isAuthenticatedMember() &&
+        isValidId(memberId) &&
+        isValidMember(incoming()) &&
+        incoming().uid == memberId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          (request.auth.uid == memberId && incoming().role == '小组成员') ||
+          isAdmin()
+        );
+
+      allow update: if isAuthenticatedMember() &&
+        isValidId(memberId) &&
+        isValidMember(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (
+            request.auth.uid == memberId &&
+            incoming().role == existing().role &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'penName', 'avatarPreset', 'avatarUrl', 'city',
+              'motto', 'bio', 'primaryGenre', 'primaryGenres', 'updatedAt'
+            ])
+          ) ||
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'penName', 'avatarPreset', 'avatarUrl', 'role', 'city',
+              'motto', 'bio', 'primaryGenre', 'primaryGenres', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(memberId);
+    }
+
+    // =========================================================================
+    // Critique Rounds (Issues & Blind/Revealed Lifecycle)
+    // =========================================================================
+    match /rounds/{roundId} {
+      allow get: if isValidId(roundId) && (resource == null || existing().visibility == 'public');
+      allow list: if existing().visibility == 'public';
+
+      allow create: if isAuthenticatedMember() &&
+        isValidId(roundId) &&
+        isValidRound(incoming()) &&
+        incoming().creatorId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          (incoming().status == 'blind' && incoming().revealedAt == '') ||
+          isAdmin()
+        );
+
+      allow update: if isAuthenticatedMember() &&
+        isValidId(roundId) &&
+        isValidRound(incoming()) &&
+        incoming().creatorId == existing().creatorId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Action: Reveal a blind round (terminal for non-admins)
+          (
+            existing().status == 'blind' &&
+            incoming().status == 'revealed' &&
+            isDateString(incoming().revealedAt) &&
+            (existing().creatorId == request.auth.uid || isAdmin()) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'revealedAt', 'updatedAt'])
+          ) ||
+          // Action: Admin override
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'revealedAt', 'title', 'themePrompt', 'deadline', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(roundId);
+    }
+
+    // =========================================================================
+    // Literary Works (Manuscripts)
+    // =========================================================================
+    match /works/{workId} {
+      allow get: if isValidId(workId) && (resource == null || existing().visibility == 'public');
+      allow list: if existing().visibility == 'public';
+
+      allow create: if isAuthenticatedMember() &&
+        isValidId(workId) &&
+        isValidWork(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (incoming().authorId == request.auth.uid || isAdmin()) &&
+        exists(/databases/$(database)/documents/rounds/$(incoming().roundId));
+
+      allow update: if isAuthenticatedMember() &&
+        isValidId(workId) &&
+        isValidWork(incoming()) &&
+        incoming().authorId == existing().authorId &&
+        incoming().roundId == existing().roundId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Action: Author or admin edits manuscript content & metadata
+          (
+            (existing().authorId == request.auth.uid || isAdmin()) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'subtitle', 'genre', 'authorNote', 'paragraphs',
+              'tags', 'coverDesign', 'coverCaption', 'updatedAtText', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isAuthenticatedMember() &&
+        isValidId(workId) &&
+        (existing().authorId == request.auth.uid || isAdmin());
+    }
+
+    // =========================================================================
+    // Highlights & Margin Annotations
+    // =========================================================================
+    match /highlights/{highlightId} {
+      allow get: if isValidId(highlightId) && (resource == null || existing().visibility == 'public');
+      allow list: if existing().visibility == 'public';
+
+      allow create: if isAuthenticatedMember() &&
+        isValidId(highlightId) &&
+        isValidHighlight(incoming()) &&
+        incoming().createdAt == request.time &&
+        (incoming().authorId == request.auth.uid || isAdmin()) &&
+        exists(/databases/$(database)/documents/works/$(incoming().workId));
+
+      allow update: if false;
+
+      allow delete: if isAuthenticatedMember() &&
+        isValidId(highlightId) &&
+        (existing().authorId == request.auth.uid || isAdmin());
+    }
+
+    // =========================================================================
+    // Peer Reviews (Paris Review Style Critiques)
+    // =========================================================================
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId) && (resource == null || existing().visibility == 'public');
+      allow list: if existing().visibility == 'public';
+
+      allow create: if isAuthenticatedMember() &&
+        isValidId(reviewId) &&
+        isValidReview(incoming()) &&
+        incoming().createdAt == request.time &&
+        (incoming().reviewerId == request.auth.uid || isAdmin()) &&
+        exists(/databases/$(database)/documents/works/$(incoming().workId));
+
+      allow update: if false;
+
+      allow delete: if isAuthenticatedMember() &&
+        isValidId(reviewId) &&
+        (existing().reviewerId == request.auth.uid || isAdmin());
+    }
+
+    // =========================================================================
+    // Dialogue Replies (for Highlights & Peer Reviews)
+    // =========================================================================
+    match /replies/{replyId} {
+      allow get: if isValidId(replyId) && (resource == null || existing().visibility == 'public');
+      allow list: if existing().visibility == 'public';
+
+      allow create: if isAuthenticatedMember() &&
+        isValidId(replyId) &&
+        isValidReply(incoming()) &&
+        incoming().createdAt == request.time &&
+        (incoming().authorId == request.auth.uid || isAdmin()) &&
+        exists(/databases/$(database)/documents/works/$(incoming().workId)) && (
+          (incoming().parentType == 'highlight' && exists(/databases/$(database)/documents/highlights/$(incoming().parentId))) ||
+          (incoming().parentType == 'review' && exists(/databases/$(database)/documents/reviews/$(incoming().parentId)))
+        );
+
+      allow update: if false;
+
+      allow delete: if isAuthenticatedMember() &&
+        isValidId(replyId) &&
+        (existing().authorId == request.auth.uid || isAdmin());
+    }
+
+    // =========================================================================
+    // Curated Work Recommendations (Books / Films / Music / Other)
+    // =========================================================================
+    match /recommendations/{recId} {
+      allow get: if isValidId(recId) && (resource == null || existing().visibility == 'public');
+      allow list: if existing().visibility == 'public';
+
+      allow create: if isAuthenticatedMember() &&
+        isValidId(recId) &&
+        isValidRecommendation(incoming()) &&
+        incoming().createdAt == request.time &&
+        (incoming().recommenderId == request.auth.uid || isAdmin()) &&
+        (incoming().workId == '' || exists(/databases/$(database)/documents/works/$(incoming().workId)));
+
+      allow update: if false;
+
+      allow delete: if isAuthenticatedMember() &&
+        isValidId(recId) &&
+        (existing().recommenderId == request.auth.uid || isAdmin());
+    }
+
+    // =========================================================================
+    // Scalable Like Interactions (Deterministic ID prevents duplicate likes)
+    // =========================================================================
+    match /likes/{likeId} {
+      allow get: if isValidId(likeId) && (resource == null || existing().visibility == 'public');
+      allow list: if existing().visibility == 'public';
+
+      allow create: if isAuthenticatedMember() &&
+        isValidId(likeId) &&
+        isValidLike(likeId, incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().userId == request.auth.uid && (
+          (incoming().targetType in ['work', 'paragraph'] && exists(/databases/$(database)/documents/works/$(incoming().targetId))) ||
+          (incoming().targetType == 'highlight' && exists(/databases/$(database)/documents/highlights/$(incoming().targetId))) ||
+          (incoming().targetType == 'recommendation' && exists(/databases/$(database)/documents/recommendations/$(incoming().targetId)))
+        );
+
+      allow update: if false;
+
+      allow delete: if isAuthenticatedMember() &&
+        isValidId(likeId) &&
+        (existing().userId == request.auth.uid || isAdmin());
+    }
+  }
+}
