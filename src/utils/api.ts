@@ -54,10 +54,29 @@ export const workshopApi = {
     primaryGenres?: Genre[];
     city?: string;
   }) => {
-    const res = await request<{ token: string; data: WorkshopBootstrapData }>(
-      '/api/auth/register',
-      { method: 'POST', body: JSON.stringify(body) }
-    );
+   
+const setupToken = window.prompt(
+  '请输入管理员初始化密钥'
+);
+
+if (!setupToken) {
+  throw new Error('已取消注册。');
+}
+
+const res = await request<{
+  token: string;
+  data: WorkshopBootstrapData;
+}>(
+  '/api/auth/register',
+  {
+    method: 'POST',
+    body: JSON.stringify(body),
+    headers: {
+      'X-Admin-Setup-Token': setupToken.trim()
+    }
+  }
+);
+
     setMemoryToken(res.token);
     return res.data;
   },
@@ -127,7 +146,7 @@ export const workshopApi = {
     tags?: string[];
     autoCover?: boolean;
   }) =>
-    request<{ workId: string; usedAiCover: boolean; data: WorkshopBootstrapData }>('/api/works', {
+    request<{ workId: string; usedAiCover: boolean; data:  }>('/api/works', {
       method: 'POST',
       body: JSON.stringify(body),
     }),
