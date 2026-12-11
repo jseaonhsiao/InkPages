@@ -17,6 +17,7 @@ interface Env {
   DB: D1Database;
   SESSION_SECRET: string;
   ADMIN_SETUP_TOKEN?: string;
+  REGISTRATION_INVITE_CODE?: string;
 }
 
 interface PagesContext {
@@ -91,44 +92,12 @@ export async function onRequest(
     const db = createD1Executor(env.DB);
 
     const url = new URL(request.url);
-    const pathname =
-      url.pathname.replace(/\/+$/, '') || '/';
-
-    // Protect initial administrator registration
-    if (
-      pathname === '/api/auth/register' &&
-      request.method === 'POST'
-    ) {
-      const setupToken =
-        request.headers.get('X-Admin-Setup-Token');
-
-      if (
-        !env.ADMIN_SETUP_TOKEN ||
-        env.ADMIN_SETUP_TOKEN.length < 32 ||
-        setupToken !== env.ADMIN_SETUP_TOKEN
-      ) {
-        return jsonError(
-          '当前暂未开放公开注册。',
-          403
-        );
-      }
-
-      const count = await db.first<{ c: number }>(
-        'SELECT COUNT(*) AS c FROM members'
-      );
-
-      if (!count || count.c !== 0) {
-        return jsonError(
-          '管理员初始化已完成，暂不开放新用户注册。',
-          403
-        );
-      }
-    }
-
     // Reuse existing application backend
     return await handleWorkshopApi(request, {
       db,
       sessionSecret: env.SESSION_SECRET.trim(),
+      adminSetupToken: env.ADMIN_SETUP_TOKEN,
+      registrationInviteCode: env.REGISTRATION_INVITE_CODE,
       isHttps: url.protocol === 'https:'
     });
 
