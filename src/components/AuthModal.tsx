@@ -14,6 +14,7 @@ interface AuthModalProps {
     password: string;
     penName: string;
     primaryGenres: Genre[];
+    inviteCode: string;
   }) => Promise<void>;
   onUpdateProfile: (payload: {
     penName?: string;
@@ -64,6 +65,7 @@ export function AuthModal({
   );
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [inviteCode, setInviteCode] = useState('');
 
   const [penName, setPenName] = useState(currentMember?.penName ?? '');
   const [avatarPreset, setAvatarPreset] = useState<AvatarPreset>(
@@ -81,6 +83,7 @@ export function AuthModal({
   const openKey = `${isOpen}-${initialMode}-${currentMember?.id ?? 'guest'}`;
   if (openKey !== lastOpenKey) {
     setLastOpenKey(openKey);
+    setInviteCode('');
     if (isOpen) {
       if (currentMember) {
         setPenName(currentMember.penName);
@@ -152,6 +155,11 @@ export function AuthModal({
       return;
     }
 
+    if (authTab === 'register' && !inviteCode.trim()) {
+      setErrorMsg('请输入小组邀请码。');
+      return;
+    }
+
     setErrorMsg(null);
     setSubmitting(true);
     try {
@@ -161,11 +169,13 @@ export function AuthModal({
           password,
           penName: penName.trim(),
           primaryGenres,
+          inviteCode: inviteCode.trim(),
         });
       } else {
         await onEmailLogin(cleanEmail, password);
       }
       setPassword('');
+      setInviteCode('');
       onClose();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : '操作失败，请稍后重试。');
@@ -231,7 +241,7 @@ export function AuthModal({
             <p className="mt-1 text-xs text-[#6C6860]">
               {isProfileView
                 ? '笔名与名片资料持久存储于云端，邮箱地址绝不对外公开'
-                : '支持 QQ / 163 / 126 / Outlook / Gmail 等任意邮箱直接注册登录'}
+                : '支持 QQ / 163 / 126 / Outlook / Gmail 等邮箱登录 · 新作者凭邀请码注册'}
             </p>
           </div>
           <button
@@ -259,6 +269,7 @@ export function AuthModal({
                   type="button"
                   onClick={() => {
                     setAuthTab('login');
+                    setInviteCode('');
                     setErrorMsg(null);
                   }}
                   className={`py-2 rounded-xs transition-colors cursor-pointer ${
@@ -334,6 +345,28 @@ export function AuthModal({
 
                 {authTab === 'register' && (
                   <div>
+                    <label htmlFor="inkpages-invite-code" className="block text-xs font-medium text-[#4B4842] mb-1">
+                      小组邀请码 *
+                    </label>
+                    <input
+                      id="inkpages-invite-code"
+                      type="password"
+                      required
+                      autoComplete="off"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      maxLength={256}
+                      value={inviteCode}
+                      onChange={(e) => setInviteCode(e.target.value)}
+                      placeholder="请输入发起人提供的邀请码"
+                      className="w-full px-3 py-2 text-sm bg-white border border-[#DDD8CE] rounded-xs focus:outline-none focus:border-[#1E4D3B]"
+                    />
+                    <p className="mt-1 text-[11px] text-[#857F75]">纸间采用邀请注册制，请联系小组发起人获取邀请码。</p>
+                  </div>
+                )}
+
+                {authTab === 'register' && (
+                  <div>
                     <label className="block text-xs font-medium text-[#4B4842] mb-1.5">
                       常写体裁（支持多选）
                     </label>
@@ -376,7 +409,7 @@ export function AuthModal({
 
               <div className="flex items-center justify-center gap-1.5 text-[11px] text-[#857F75]">
                 <ShieldCheck className="w-3.5 h-3.5 text-[#1E4D3B]" />
-                <span>无需第三方账号 · 未登录也可自由阅读全部公开稿件</span>
+                <span>无需第三方账号 · 登录后阅读小组作品</span>
               </div>
             </div>
           ) : (

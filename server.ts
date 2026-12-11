@@ -87,7 +87,8 @@ app.all('/api/*', express.raw({ type: '*/*', limit: '2mb' }), async (req, res) =
       db: localSqlExecutor,
       sessionSecret: SESSION_SECRET,
       geminiApiKey: process.env.GEMINI_API_KEY,
-      adminEmail: process.env.ADMIN_EMAIL,
+      adminSetupToken: process.env.ADMIN_SETUP_TOKEN,
+      registrationInviteCode: process.env.REGISTRATION_INVITE_CODE,
       isHttps: proto === 'https',
     });
 

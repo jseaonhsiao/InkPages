@@ -168,6 +168,7 @@ export default function App() {
     password: string;
     penName: string;
     primaryGenres: Genre[];
+    inviteCode: string;
   }) => {
     const next = await workshopApi.register(payload);
     setData(next);

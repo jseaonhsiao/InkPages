@@ -53,18 +53,19 @@ export const workshopApi = {
     motto?: string;
     primaryGenres?: Genre[];
     city?: string;
+    inviteCode: string;
   }) => {
-    const setupToken = window.prompt('请输入管理员初始化密钥（ADMIN_SETUP_TOKEN）');
-    if (!setupToken?.trim()) {
-      throw new Error('请输入管理员初始化密钥。');
+    const { inviteCode, ...registration } = body;
+    if (!inviteCode.trim()) {
+      throw new Error('请输入小组邀请码。');
     }
 
     const res = await request<{ token: string; data: WorkshopBootstrapData }>(
       '/api/auth/register',
       {
         method: 'POST',
-        body: JSON.stringify(body),
-        headers: { 'X-Admin-Setup-Token': setupToken.trim() },
+        body: JSON.stringify(registration),
+        headers: { 'X-Registration-Invite-Code': inviteCode.trim() },
       }
     );
     setMemoryToken(res.token);

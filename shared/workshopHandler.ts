@@ -37,7 +37,8 @@ export interface HandlerRuntimeEnv {
   db: SqlExecutor;
   sessionSecret: string;
   geminiApiKey?: string;
-  adminEmail?: string;
+  adminSetupToken?: string;
+  registrationInviteCode?: string;
   isHttps?: boolean;
 }
 
@@ -1029,8 +1030,26 @@ export async function handleWorkshopApi(
     return jsonResponse(data);
   }
 
-  // ---------- Auth Routes (Open Email + Password for China & Global Users) ----------
+  // ---------- Auth Routes (Invitation-only registration) ----------
   if (method === 'POST' && pathname === '/api/auth/register') {
+    const supplied = request.headers.get('X-Registration-Invite-Code')?.trim() ?? '';
+    const count = await env.db.first<{ c: number }>('SELECT COUNT(*) AS c FROM members');
+    if (!count) return jsonResponse({ error: '暂时无法验证注册状态。' }, 503);
+    const isFirstUser = count.c === 0;
+    const expected = (isFirstUser ? env.adminSetupToken : env.registrationInviteCode)?.trim() ?? '';
+    // The initial admin token and the regular invitation are distinct capabilities.
+    if (!expected || expected.length < (isFirstUser ? 32 : 16) ||
+        (env.adminSetupToken?.trim() === env.registrationInviteCode?.trim())) {
+      return jsonResponse({ error: '当前暂未开放注册，请联系发起人。' }, 403);
+    }
+    if (!supplied || supplied !== expected) {
+      return jsonResponse({ error: '邀请码无效，请联系发起人获取正确的邀请码。' }, 403);
+    }
+    if (!isFirstUser && !(await env.db.first<{ id: string }>(
+      "SELECT id FROM members WHERE role = '发起人' LIMIT 1"
+    ))) {
+      return jsonResponse({ error: '小组尚未完成管理员初始化。' }, 403);
+    }
     const body = await readJson<{
       email?: unknown;
       password?: unknown;
@@ -1064,11 +1083,7 @@ export async function handleWorkshopApi(
       return jsonResponse({ error: '该邮箱已注册，请直接切换到「邮箱登录」。' }, 409);
     }
 
-    const countRow = await env.db.first<{ c: number }>('SELECT COUNT(*) as c FROM members');
-    const isFirstUser = (countRow?.c ?? 0) === 0;
-    const isAdminEmail =
-      Boolean(env.adminEmail) && cleanEmail === env.adminEmail!.trim().toLowerCase();
-    const role = isFirstUser || isAdminEmail ? '发起人' : '小组成员';
+    const role = isFirstUser ? '发起人' : '小组成员';
 
     const preset: AvatarPreset = VALID_AVATAR_PRESETS.has(body.avatarPreset as AvatarPreset)
       ? (body.avatarPreset as AvatarPreset)
@@ -1084,7 +1099,11 @@ export async function handleWorkshopApi(
       `INSERT INTO members (
         id, email, password_hash, pen_name, avatar_preset, avatar_url, role,
         city, motto, bio, primary_genre, primary_genres_json, joined_date, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+        WHERE ${isFirstUser
+          ? 'NOT EXISTS (SELECT 1 FROM members)'
+          : "EXISTS (SELECT 1 FROM members WHERE role = '发起人')"}
+        ON CONFLICT(email) DO NOTHING`,
       [
         id,
         cleanEmail,
@@ -1102,6 +1121,11 @@ export async function handleWorkshopApi(
         Date.now(),
       ]
     );
+
+    // A conditional INSERT prevents two simultaneous initializations from both becoming admin.
+    if (!(await env.db.first<{ id: string }>('SELECT id FROM members WHERE id = ?', [id]))) {
+      return jsonResponse({ error: '注册状态已变化或邮箱已注册，请刷新后重试。' }, 409);
+    }
 
     const token = await signSessionToken(id, env.sessionSecret);
     const data = await buildBootstrapPayload(env.db, id, aiAvailable);
@@ -1180,9 +1204,7 @@ export async function handleWorkshopApi(
     return jsonResponse({ error: '请先使用邮箱登录 InkPages 后再执行此操作。' }, 401);
   }
 
-  const isAdmin =
-    viewer.role === '发起人' ||
-    (Boolean(env.adminEmail) && viewer.email.toLowerCase() === env.adminEmail!.trim().toLowerCase());
+  const isAdmin = viewer.role === '发起人';
 
   // Update Author Profile
   if (method === 'PUT' && pathname === '/api/auth/profile') {
